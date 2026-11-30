@@ -1,8 +1,16 @@
 from django.urls import path
-from . import views
+from . import core_views, views
 
 app_name = "nexus"
 urlpatterns = [
+    path("core/evaluar/", core_views.evaluar, name="core_evaluar"),
+    path("core/cortes/guardar/", core_views.corte_guardar, name="core_corte_guardar"),
+    path("core/cortes/", core_views.cortes, name="core_cortes"),
+    path("core/cortes/<int:pk>/", core_views.corte_detalle, name="core_corte_detalle"),
+    path("core/beneficios/", core_views.reglas, name="core_reglas"),
+    path("core/beneficios/nuevo/", core_views.regla_form, name="core_regla_crear"),
+    path("core/beneficios/<int:pk>/editar/", core_views.regla_form, name="core_regla_editar"),
+    path("core/beneficios/<int:pk>/eliminar/", core_views.regla_eliminar, name="core_regla_eliminar"),
     path("", views.dashboard, name="dashboard"),
     path("empresas/", views.empresas, name="empresas"),
     path("empresas/nueva/", views.empresa_form, name="empresa_crear"),

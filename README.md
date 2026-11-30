@@ -1,12 +1,12 @@
 # Nexus Automotive · Administración con Django y Bootstrap
 
-Administración web que alimenta el CORE aprobado **«Comparación de empresas y beneficios por volumen»**. Integra la autenticación del proyecto `crud-login-django` con el registro de empresas, trabajos, entregas firmadas y reglas de beneficios.
+Administración web que alimenta el CORE de Nexus Automotive. Integra el login del proyecto `crud-login-django` con empresas, trabajos, entregas firmadas y beneficios. La ampliación permite **comparar períodos de 3, 6 o 12 meses, evaluar mejora y constancia, calcular un beneficio extra y guardar cortes históricos**.
 
 **Autor:** Ricardo José Piñango González · Ingeniería en Software · UDLA · Ingeniería Web.
 
 ## Entrega y alcance
 
-Esta versión implementa la administración y una consulta funcional del comparativo. La aplicación utiliza datos reales guardados en su propia base; no depende de JavaScript para validar fechas, relaciones, permisos o reglas.
+Esta versión implementa la administración, el comparativo original por volumen y la evaluación por períodos. Los cálculos, validaciones y permisos se ejecutan en Python; JavaScript dibuja el gráfico y captura la firma.
 
 | Directriz académica | Implementación | Evidencia |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ Esta versión implementa la administración y una consulta funcional del compara
 | Configuración de despliegue | PostgreSQL, Gunicorn, WhiteNoise, variables de entorno y health check | `render.yaml`, `build.sh`, `start.sh` |
 | Video | Demostración de la administración y sus validaciones | Pendiente de grabación y publicación |
 
-**Estado:** administración funcional en local. El despliegue y el video de demostración están pendientes de publicación.
+**Ampliación del CORE:** preparada para comprobarse en local antes de integrarla a `main` y publicar esa versión. Los enlaces de la entrega se registran en las secciones de despliegue y video.
 
 ## Funciones
 
@@ -34,8 +34,10 @@ Esta versión implementa la administración y una consulta funcional del compara
 - Un trabajo entregado se conserva; su corrección solo corresponde a la administradora. Un pendiente puede corregirse por ambos roles y eliminarse por la administradora.
 - Reglas: CRUD de nivel, mínimo, beneficio, cupo, vigencia y estado.
 - Comparativo: tres meses completos por fecha del servicio, solo entregados, ranking denso, participación, variación y mayor umbral aplicable. Conserva empresas inactivas y sin actividad.
+- Evaluación de empresas: período completo de 3, 6 o 12 meses contra el período anterior de igual duración, evolución mensual, índice de 0 a 100 y beneficio por desempeño.
+- Cortes: historial con cantidades, nombre y estado de cada empresa, métricas, versión de fórmula y criterios del beneficio guardados en una transacción.
 
-La aprobación inmutable de evaluaciones, asignaciones definitivas, canjes y exportación Excel corresponden a la siguiente etapa del CORE. La sincronización con MAUI/Firebase no se implementa en esta entrega. Los precios, cobros y facturación siguen fuera del alcance.
+El historial conserva resultados de evaluación; el flujo de aprobación, la asignación definitiva con fecha de vencimiento, los canjes y la exportación Excel quedan para una etapa posterior. La sincronización con MAUI/Firebase no se implementa en esta entrega. Los precios, cobros y facturación siguen fuera del alcance.
 
 ## Instalar en Windows / VS Code
 
@@ -87,6 +89,7 @@ cp .env.example .env
 | Confirmar entrega con firma | Sí | No |
 | Eliminar pendiente | Sí | No |
 | Empresas, reglas y comparativo | Sí | No |
+| Evaluar empresas y guardar / consultar cortes | Sí | No |
 | Gestión técnica de cuentas y grupos | Superusuario | No |
 
 Las autorizaciones se comprueban en cada vista, antes de leer o escribir datos. Ocultar botones no es el control de seguridad. `is_staff` por sí solo no concede el rol de administradora de Nexus.
@@ -101,18 +104,21 @@ Django utiliza MVT. Su `View` recibe y procesa solicitudes; su `Template` repres
 | --- | --- |
 | `config/settings.py` | Entorno, base de datos, sesiones, estáticos y seguridad |
 | `config/urls.py` | Login, logout, admin técnico y rutas de Nexus |
-| `nexus/models.py` | Empresa, Trabajo, ReglaBeneficio y Correccion; validación y restricciones |
+| `nexus/models.py` | Empresa, Trabajo, reglas de volumen y desempeño, Correccion, CorteCore y ResultadoCorteCore |
 | `nexus/validators.py` | Fecha, patente e imagen de firma |
 | `nexus/forms.py` | Formularios, dropdown de FK y campos permitidos |
 | `nexus/permissions.py` | Acceso de administradora y operador |
 | `nexus/views.py` | Coordinación de altas, consultas, correcciones, entregas y eliminaciones |
 | `nexus/services.py` | Cálculo del comparativo de tres meses |
+| `nexus/core_services.py` | Períodos, crecimiento, desviación, índice, selección de beneficio y archivo de cortes |
+| `nexus/core_forms.py` / `nexus/core_views.py` | Filtros validados, permisos, CRUD de criterios y consultas del nuevo CORE |
 | `nexus/migrations/` | Esquema y datos iniciales versionados |
 | `templates/nexus/` | Pantallas administrativas |
 | `templates/registration/login.html` | Login integrado |
 | `static/nexus/` | Estilo Nexus y recuadro de firma |
 | `static/vendor/` | Bootstrap 5.3.8 local; no necesita un CDN al usar la web |
 | `nexus/tests.py` | Pruebas de acceso, integridad y reglas del negocio |
+| `nexus/tests_core.py` | Métricas, límites, reglas, cortes, transacciones, permisos y consultas del nuevo CORE |
 
 El modelo usa el usuario de Django para creador, entregador y autor de correcciones. Esas relaciones se asignan desde la sesión del servidor; no se escriben como IDs en un input. En la creación de usuarios, la relación con grupos usa el selector del administrador de Django. No se agrega una jerarquía artificial de país/provincia porque el modelo aprobado no la necesita.
 
@@ -141,9 +147,104 @@ Los formularios administrativos llevan `novalidate` intencionalmente: los mensaj
 
 Son parámetros propuestos en el análisis, editables por la administradora. El mayor umbral cumplido determina el nivel, sin acumular niveles ni limitar los beneficios al top 3. Menos de 50 lavados queda sin beneficio con estas reglas iniciales.
 
-En **Comparativo** selecciona el último mes cerrado. Si el corte es septiembre de 2026 se evalúan julio, agosto y septiembre, usando la fecha del servicio. Los pendientes no cuentan. Una nueva visita con la misma patente es otro trabajo válido: no se cuentan vehículos únicos.
+En **Volumen mensual** se conserva el comparativo original. Selecciona el último mes cerrado. Si el corte es septiembre de 2026 se evalúan julio, agosto y septiembre, usando la fecha del servicio. Los pendientes no cuentan. Una nueva visita con la misma patente es otro trabajo válido: no se cuentan vehículos únicos.
 
 Participación = total de la empresa / total de todas las empresas × 100. Variación = (último mes − primer mes) / primer mes × 100. Se controlan los ceros; los empates comparten puesto con ranking denso, por ejemplo 1, 1, 2. Esta consulta es dinámica; no equivale a una evaluación aprobada archivada.
+
+## Nuevo CORE: evaluación de empresas
+
+Entra como administradora a **Evaluación de empresas** (`/core/evaluar/`). Selecciona el último mes que quieras incluir y la duración: **3, 6 o 12 meses**. Solo se permiten meses ya cerrados. Cada período se compara con los meses inmediatamente anteriores, sin solapamiento y con la misma duración.
+
+Ejemplo con corte **octubre de 2026**:
+
+| Duración | Período evaluado | Base de comparación |
+| --- | --- | --- |
+| 3 meses | Agosto–octubre 2026 | Mayo–julio 2026 |
+| 6 meses | Mayo–octubre 2026 | Noviembre 2025–abril 2026 |
+| 12 meses | Noviembre 2025–octubre 2026 | Noviembre 2024–octubre 2025 |
+
+Se cuentan trabajos `ENTREGADO` según `fecha_servicio`. Un pendiente no suma. Un mes sin entregas vale cero y permanece en el cálculo; no se omite para mejorar artificialmente el promedio o la constancia. El gráfico permite seleccionar una empresa y comparar la posición de cada mes en ambos períodos.
+
+### Fórmulas de la propuesta académica `nexus-v1`
+
+Para una empresa, `A` es el total actual, `B` el anterior, `n` la duración y `x` las cantidades mensuales actuales. `M` es el mayor total actual observado entre todas las empresas y `T` el volumen total actual del lavadero.
+
+| Medida | Fórmula | Interpretación |
+| --- | --- | --- |
+| Mejora (%) | `100 × (A − B) / B` | Cuánto creció o descendió el uso frente a la base |
+| Promedio mensual (μ) | `A / n` | Volumen mensual comparable entre duraciones |
+| Desviación poblacional (σ) | `raíz(Σ(x − μ)² / n)` | Dispersión de las entregas entre meses |
+| Constancia (C) | `100 / (1 + σ / μ)` | Uso uniforme = 100; distribución irregular obtiene menos |
+| Puntaje de volumen (V) | `100 × A / M` | Uso respecto a la empresa de mayor volumen |
+| Puntaje de mejora (G) | `máximo(0, mínimo(100, mejora))` | Normaliza el crecimiento al intervalo 0–100 |
+| **Índice Nexus (I)** | **`0,40 × V + 0,40 × G + 0,20 × C`** | Combina volumen, crecimiento y constancia |
+| Participación (%) | `100 × A / T` | Porción del volumen total aportada por la empresa |
+
+Los pesos **40/40/20 son una decisión académica propuesta**, no una fórmula indicada por el profesor ni un indicador estadístico validado. Se definen en `core_services.PARAMETROS`, se muestran en pantalla y se copian a cada corte. Un cambio de fórmula debe usar una versión nueva; cambiar los criterios de beneficio se hace desde su formulario.
+
+Los cálculos utilizan `Decimal`. Se conserva precisión durante la varianza y la raíz; promedio, desviación y componentes se redondean a dos decimales con `ROUND_HALF_UP`. El índice usa los componentes redondeados y los criterios se comparan con los valores visibles.
+
+**Casos importantes:**
+
+- Si `B = 0`, se muestra **Sin base**, se asigna 0 al puntaje de mejora y no se concede beneficio por desempeño. No se inventa un crecimiento del 100 %.
+- Si `A = 0`, promedio y constancia valen 0. Si `M` o `T` valen 0, su cociente se resuelve como 0.
+- Una mejora de 250 % se muestra como 250 %, pero aporta como máximo 100 al componente de mejora. Un descenso tiene puntaje de mejora 0 y conserva su porcentaje negativo en la tabla.
+- Las empresas inactivas conservan sus entregas en totales, ranking y referencia de volumen, pero no reciben el beneficio extra.
+- El ranking es denso **por cantidad de entregados**; el índice es otra medida. Dos empresas pueden intercambiar posiciones según se mire volumen o desempeño.
+- El índice de volumen es relativo a las empresas del período. La aparición de otra empresa con mayor uso puede cambiar una consulta dinámica; un corte ya guardado conserva el resultado anterior. Los períodos consecutivos no corrigen estacionalidad.
+
+Ejemplo: una empresa pasa de **90 a 120** entregados, distribuidos como **40, 40, 40**. Si el máximo observado es 180, su mejora es 33,33 %, volumen 66,67 y constancia 100. El índice resulta **60,00**. Si reparte los mismos 120 como 0, 0, 120, su constancia baja a 41,42 y su índice a 48,28. Así se distingue un crecimiento sostenido de un pico aislado.
+
+### Beneficio extra por desempeño
+
+En **Criterios de beneficio** (`/core/beneficios/`) la administradora crea, edita, desactiva o elimina reglas. Se deben cumplir **todos** los mínimos y se elige la regla de mayor prioridad; los cupos de distintos niveles no se suman.
+
+| Nivel inicial | Prioridad | Índice mínimo | Promedio mínimo / mes | Mejora mínima | Cupo extra | Vigencia propuesta |
+| --- | --- | --- | --- | --- | --- | --- |
+| Preferente | 1 | 40 | 15 | 10 % | 1 | 30 días |
+| Plus | 2 | 60 | 30 | 15 % | 2 | 30 días |
+| Premium | 3 | 80 | 50 | 20 % | 3 | 30 días |
+
+La migración `0004` crea estas reglas una sola vez. `migrate` no las restaura en cada arranque. Los criterios son editables y están separados de `ReglaBeneficio`, que sigue alimentando el comparativo original. No se mezclan automáticamente los cupos de ambas evaluaciones. Cupo y vigencia son la propuesta del beneficio calculado: todavía no se emiten cupones ni se registran canjes o vencimientos reales.
+
+El servidor rechaza índices fuera de 0–100, prioridad fuera de 1–100, promedio menor que 1, mejora mínima fuera de 0–1000 y cupo o vigencia menores que 1. La base refuerza esos rangos con restricciones. El nombre de nivel es único sin distinguir mayúsculas y espacios de separación normalizados.
+
+### Cortes e historial
+
+**Guardar corte** recalcula con los datos vigentes y guarda en una transacción `CorteCore` y una fila `ResultadoCorteCore` por empresa. Existe un único corte por mes y duración; repetir el envío abre el mismo corte.
+
+Se archivan fechas, totales, nombre y estado de la empresa, ambas series mensuales, métricas, puesto, parámetros y versión de fórmula, nivel elegido y todos los criterios de esa regla. Después puedes renombrar una empresa, corregir servicios o cambiar/eliminar una regla: **el corte conserva sus valores guardados**. La consulta dinámica refleja los cambios actuales.
+
+El historial se consulta en `/core/cortes/`. La aplicación y el admin técnico lo muestran sin edición ni eliminación; `save()` y `delete()` también rechazan cambios en instancias guardadas. No es una garantía de inmutabilidad frente a un acceso directo a SQL, `QuerySet.update()` o manipulación de la base. Las FK con `PROTECT` conservan las referencias.
+
+En PostgreSQL el guardado bloquea las filas de empresas y reglas seleccionadas mientras calcula. La agregación de servicios usa una consulta, sin una consulta adicional por empresa. Estas protecciones no equivalen a aislar cualquier escritura externa que omita los servicios de la aplicación. Las pruebas incluidas se ejecutaron con SQLite; conviene validar también el despliegue con PostgreSQL antes de publicar.
+
+### Datos ficticios para presentar el CORE
+
+Con un usuario administrador existente y el servidor local detenido (`Ctrl+C`):
+
+```powershell
+.\.venv\Scripts\python.exe manage.py cargar_demo_evaluaciones --usuario Ricardo
+```
+
+Opcionalmente fija un corte cerrado con `--corte 2026-10`. El comando agrega **24 meses** de servicios ficticios, suficientes para comparar dos períodos de 12 meses, ocho empresas identificadas como `DEMO EVAL` y cinco pendientes que no deben contar. Contiene crecimiento, estabilidad, descenso, uso irregular, falta de base e inactividad. Las firmas están marcadas como ficticias. No borra datos previos ni cambia contraseñas; repetir el mismo lote no lo duplica.
+
+Los nombres de los escenarios no fuerzan el nivel: el resultado depende de las reglas actuales y del volumen de todas las empresas, incluidos otros datos de tu base. Antes de archivar un corte definitivo, revisa el resultado con los datos que quieras presentar.
+
+### Actualizar una instalación existente
+
+Detén `runserver` con `Ctrl+C`. Conserva `.env`, tu usuario y tu base. Si usas SQLite local, haz una copia antes de migrar:
+
+```powershell
+Copy-Item db.sqlite3 db.sqlite3.antes-core.bak
+# Después de incorporar los archivos de esta ampliación:
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py test nexus
+.\.venv\Scripts\python.exe manage.py runserver --noreload
+```
+
+El respaldo anterior coincide con la exclusión `db.sqlite3*` del repositorio. No vuelvas a copiar `.env.example` sobre tu configuración ni necesitas crear otra cuenta. La migración añade tablas; conserva empresas, usuarios y trabajos existentes.
 
 ## Verificación
 
@@ -154,6 +255,8 @@ Participación = total de la empresa / total de todas las empresas × 100. Varia
 ```
 
 Las pruebas cubren login, logout por POST, CSRF, roles, dropdown, FK falsificada o inactiva, fecha futura mediante POST y `save`, normalización de patente, campos de sesión manipulados, firmas inválidas o vacías, entregas repetidas, restricción de integridad, correcciones auditadas, protección del historial, umbrales y nombres duplicados, cálculo del comparativo y cambio de año.
+
+`tests_core.py` añade períodos iguales y sin solapamiento, ceros, desviación y ponderación, tope del puntaje de mejora, selección de reglas y límites inclusivos, filtros por fecha/estado, ranking, número de consultas, CRUD y POST manipulado, cortes únicos, conservación del snapshot y reversión de toda la operación ante un fallo.
 
 Las pruebas automáticas comprueban las rutas y plantillas con el cliente de pruebas de Django. Para la demostración también se revisan las operaciones desde el navegador.
 

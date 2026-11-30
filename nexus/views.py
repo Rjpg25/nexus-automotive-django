@@ -73,11 +73,11 @@ def empresa_eliminar(request, pk):
         try:
             objeto.delete()
         except ProtectedError:
-            messages.error(request, "Esta empresa tiene trabajos. Desactívala para conservar su historial.")
+            messages.error(request, "Esta empresa tiene trabajos o cortes guardados. Desactívala para conservar su historial.")
         else:
             messages.success(request, "Empresa eliminada.")
         return redirect("nexus:empresas")
-    return render(request, "nexus/confirmar.html", {"objeto": objeto, "retorno": "nexus:empresas", "seccion": "empresas", "aviso": "Si ya tiene trabajos, se conservará y podrás desactivarla desde Editar."})
+    return render(request, "nexus/confirmar.html", {"objeto": objeto, "retorno": "nexus:empresas", "seccion": "empresas", "aviso": "Si tiene trabajos o cortes guardados, se conservará y podrás desactivarla desde Editar."})
 
 @acceso()
 @require_GET
