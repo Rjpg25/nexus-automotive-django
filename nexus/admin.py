@@ -1,6 +1,6 @@
 from django.contrib import admin
 from .forms import EmpresaForm, ReglaBeneficioForm
-from .models import Correccion, Empresa, ReglaBeneficio, Trabajo
+from .models import Correccion, CorteCore, Empresa, ReglaBeneficio, ReglaEvaluacionCore, ResultadoCorteCore, Trabajo
 
 @admin.register(Empresa)
 class EmpresaAdmin(admin.ModelAdmin):
@@ -33,3 +33,22 @@ class TrabajoAdmin(SoloLecturaAdmin):
 @admin.register(Correccion)
 class CorreccionAdmin(SoloLecturaAdmin):
     list_display = ["trabajo", "autor", "motivo", "fecha"]
+
+
+@admin.register(ReglaEvaluacionCore)
+class ReglaEvaluacionAdmin(admin.ModelAdmin):
+    from .core_forms import ReglaEvaluacionCoreForm
+    form = ReglaEvaluacionCoreForm
+    list_display = ["nombre", "prioridad", "minimo_indice", "minimo_promedio", "minima_mejora", "cupo", "activa"]
+    list_filter = ["activa"]
+
+
+@admin.register(CorteCore)
+class CorteCoreAdmin(SoloLecturaAdmin):
+    list_display = ["corte", "meses", "total_actual", "total_anterior", "creado_por", "creado_en"]
+    list_filter = ["meses"]
+
+
+@admin.register(ResultadoCorteCore)
+class ResultadoCorteAdmin(SoloLecturaAdmin):
+    list_display = ["empresa_nombre", "corte", "total_actual", "mejora", "indice", "nivel"]

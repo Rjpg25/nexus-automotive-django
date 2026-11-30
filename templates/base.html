@@ -7,6 +7,7 @@
   <link rel="icon" href="{% static 'nexus/mark.svg' %}" type="image/svg+xml">
   <link href="{% static 'vendor/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'nexus/app.css' %}" rel="stylesheet">
+  {% block extra_styles %}{% endblock %}
 </head>
 <body>
 <a class="visually-hidden-focusable skip-link" href="#contenido">Ir al contenido</a>
@@ -23,7 +24,8 @@
       <a href="{% url 'nexus:trabajos' %}?estado=pendiente_entrega"><span class="nav-symbol">◷</span>Pendientes</a>
       {% if es_admin %}
       <div class="sidebar-label mt-4">ANÁLISIS Y FIDELIZACIÓN</div>
-      <a href="{% url 'nexus:comparativo' %}" class="{% if seccion == 'core' %}active{% endif %}"><span class="nav-symbol">▥</span>Comparativo de empresas</a>
+      <a href="{% url 'nexus:core_evaluar' %}" class="{% if seccion == 'core_evaluacion' %}active{% endif %}"><span class="nav-symbol">▥</span>Evaluación de empresas</a>
+      <a href="{% url 'nexus:comparativo' %}" class="{% if seccion == 'core' %}active{% endif %}"><span class="nav-symbol">▤</span>Volumen mensual</a>
       <a href="{% url 'nexus:reglas' %}" class="{% if seccion == 'reglas' %}active{% endif %}"><span class="nav-symbol">◇</span>Reglas de beneficios</a>
       {% if user.is_superuser %}<a href="/admin/auth/user/"><span class="nav-symbol">♙</span>Usuarios y permisos <small>↗</small></a>{% endif %}
       {% endif %}
